@@ -1,0 +1,28 @@
+{
+    "setup":{
+        "tab_id": "msp_tab",
+        "tab_name": "MSP",
+        "panel_id": "msp_panel",
+        "panel_name": "Tools"
+    },
+    "cmd_ft": {
+        "cmd_id": "cmd_ft",
+        "cmd_name": "Flat-pattern Batch Export",
+        "cmd_desc": "Export flat-patterns",
+        "promoted": "true",
+        "icon_folder": "icons_ft",
+        "pallete_id": "pllt_ft",
+        "pallete_name": "Flat-pattern batch export",
+        "pallete_file": "ft.html"
+    },
+    "cmd_pb": {
+        "cmd_id": "cmd_pb",
+        "cmd_name": "Project Batch Export",
+        "cmd_desc": "Batch export your fusion project",
+        "promoted": "true",
+        "icon_folder": "icons_pb",
+        "pallete_id": "pllt_pb",
+        "pallete_name": "Project BackUp",
+        "pallete_file": "pb.html"
+    }
+}

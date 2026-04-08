@@ -1,0 +1,513 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Flat Pattern</title>
+<style>
+/* ── RESET & BASE ──────────────────────────── */
+*, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
+
+:root {
+    --bg:         #181a1e;
+    --surface:    #21242b;
+    --surface2:   #292d36;
+    --border:     #333744;
+    --text:       #d4d8e2;
+    --muted:      #626878;
+    --accent:     #4f8ef7;
+    --accent-dim: #1e3460;
+    --sel-bg:     #1a2d4f;
+    --sel-border: #4f8ef7;
+    --sheet:      #f0a030;
+    --pattern:    #38c97a;
+    --error:      #e05252;
+    --ok:         #38c97a;
+    --font:       'Consolas', 'SF Mono', 'Menlo', 'Monaco', monospace;
+    --radius:     4px;
+}
+
+html, body {
+    height: 100%;
+    background: var(--bg);
+    color: var(--text);
+    font-family: var(--font);
+    font-size: 12px;
+    line-height: 1.4;
+    overflow: hidden;
+}
+
+/* ── LAYOUT ────────────────────────────────── */
+.app {
+    display: flex;
+    flex-direction: column;
+    height: 100vh;
+}
+
+/* ── HEADER ────────────────────────────────── */
+.header {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    padding: 10px 12px 8px;
+    border-bottom: 1px solid var(--border);
+    background: var(--surface);
+    flex-shrink: 0;
+}
+
+.header__icon {
+    width: 20px;
+    height: 20px;
+    flex-shrink: 0;
+    opacity: .85;
+}
+
+.header__title {
+    flex: 1;
+    font-size: 11px;
+    font-weight: 600;
+    letter-spacing: .12em;
+    text-transform: uppercase;
+    color: var(--text);
+    opacity: .9;
+}
+
+/* ── LEGEND ────────────────────────────────── */
+.legend {
+    display: flex;
+    gap: 10px;
+    padding: 5px 12px;
+    border-bottom: 1px solid var(--border);
+    background: var(--surface);
+    flex-shrink: 0;
+}
+
+.legend__item {
+    display: flex;
+    align-items: center;
+    gap: 4px;
+    font-size: 10px;
+    color: var(--muted);
+}
+
+.badge {
+    display: inline-flex;
+    align-items: center;
+    padding: 1px 4px;
+    border-radius: 2px;
+    font-size: 9px;
+    font-weight: 600;
+    letter-spacing: .06em;
+    line-height: 1.5;
+}
+
+.badge--sheet   { background: rgba(240,160,48,.15); color: var(--sheet);   border: 1px solid rgba(240,160,48,.3); }
+.badge--pattern { background: rgba(56,201,122,.15); color: var(--pattern); border: 1px solid rgba(56,201,122,.3); }
+.badge--asm     { background: rgba(79,142,247,.12); color: var(--accent);  border: 1px solid rgba(79,142,247,.25); }
+
+/* ── TREE ──────────────────────────────────── */
+.tree-wrap {
+    flex: 1;
+    overflow-y: auto;
+    overflow-x: hidden;
+    padding: 6px 0;
+}
+
+.tree-wrap::-webkit-scrollbar { width: 5px; }
+.tree-wrap::-webkit-scrollbar-track { background: transparent; }
+.tree-wrap::-webkit-scrollbar-thumb { background: var(--border); border-radius: 3px; }
+
+.tree-children { display: none; }
+.tree-children.open { display: block; }
+
+/* ── TREE ITEM ─────────────────────────────── */
+.tree-item {
+    display: flex;
+    align-items: center;
+    gap: 5px;
+    padding: 4px 10px;
+    cursor: pointer;
+    user-select: none;
+    border-left: 2px solid transparent;
+    transition: background .1s;
+}
+
+.tree-item:hover { background: var(--surface2); }
+
+.tree-item.selected {
+    background: var(--sel-bg);
+    border-left-color: var(--sel-border);
+}
+
+.tree-item.loading { opacity: .5; pointer-events: none; }
+
+/* indent levels */
+.tree-item[data-depth="0"] { padding-left: 10px; }
+.tree-item[data-depth="1"] { padding-left: 24px; }
+.tree-item[data-depth="2"] { padding-left: 38px; }
+.tree-item[data-depth="3"] { padding-left: 52px; }
+.tree-item[data-depth="4"] { padding-left: 66px; }
+
+.item__arrow {
+    width: 14px;
+    flex-shrink: 0;
+    color: var(--muted);
+    font-size: 10px;
+    text-align: center;
+    transition: transform .15s;
+}
+
+.item__arrow.open { transform: rotate(90deg); color: var(--accent); }
+.item__arrow.leaf { opacity: 0; pointer-events: none; }
+
+.item__icon {
+    width: 14px;
+    flex-shrink: 0;
+    text-align: center;
+    font-size: 11px;
+}
+
+.item__name {
+    flex: 1;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+    color: var(--text);
+}
+
+.item__badges {
+    display: flex;
+    gap: 3px;
+    flex-shrink: 0;
+}
+
+.item__check {
+    width: 14px;
+    flex-shrink: 0;
+    color: var(--accent);
+    text-align: center;
+    font-size: 11px;
+    opacity: 0;
+}
+.tree-item.selected .item__check { opacity: 1; }
+
+/* ── STATUS BAR ────────────────────────────── */
+.statusbar {
+    padding: 5px 12px;
+    font-size: 10px;
+    color: var(--muted);
+    border-top: 1px solid var(--border);
+    border-bottom: 1px solid var(--border);
+    background: var(--surface);
+    flex-shrink: 0;
+    min-height: 24px;
+    display: flex;
+    align-items: center;
+}
+.statusbar[data-type="error"]   { color: var(--error); }
+.statusbar[data-type="ok"]      { color: var(--ok); }
+.statusbar[data-type="loading"] { color: var(--accent); }
+
+/* ── FOOTER ────────────────────────────────── */
+.footer {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    padding: 8px 12px;
+    background: var(--surface);
+    flex-shrink: 0;
+}
+
+.footer__count {
+    flex: 1;
+    font-size: 11px;
+    color: var(--muted);
+}
+
+.footer__count span {
+    color: var(--accent);
+    font-weight: 600;
+}
+
+.btn {
+    padding: 5px 14px;
+    border-radius: var(--radius);
+    border: 1px solid;
+    font-family: var(--font);
+    font-size: 11px;
+    font-weight: 600;
+    letter-spacing: .06em;
+    cursor: pointer;
+    transition: all .15s;
+}
+
+.btn--primary {
+    background: var(--accent);
+    border-color: var(--accent);
+    color: #fff;
+}
+.btn--primary:hover   { background: #6fa0ff; border-color: #6fa0ff; }
+.btn--primary:disabled { opacity: .35; cursor: not-allowed; }
+
+.btn--ghost {
+    background: transparent;
+    border-color: var(--border);
+    color: var(--muted);
+}
+.btn--ghost:hover { border-color: var(--muted); color: var(--text); }
+
+/* ── EMPTY STATE ───────────────────────────── */
+.empty {
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    height: 100%;
+    gap: 8px;
+    color: var(--muted);
+    font-size: 11px;
+}
+</style>
+</head>
+<body>
+
+<div class="app">
+
+    <!-- HEADER -->
+    <div class="header">
+        <svg class="header__icon" viewBox="0 0 20 20" fill="none">
+            <rect x="2" y="5" width="16" height="10" rx="1.5" stroke="#4f8ef7" stroke-width="1.4"/>
+            <path d="M6 5v10M14 5v10M2 10h16" stroke="#4f8ef7" stroke-width="1" opacity=".5"/>
+            <path d="M6 13l2-2 2 2 2-2 2 2" stroke="#38c97a" stroke-width="1.2" stroke-linecap="round"/>
+        </svg>
+        <span class="header__title">Flat Pattern</span>
+        <span class="badge badge--sheet">SHEET</span>
+        <span class="badge badge--pattern">PATTERN</span>
+    </div>
+
+    <!-- TREE -->
+    <div class="tree-wrap" id="tree">
+        <div class="empty" id="emptyState">
+            <svg width="28" height="28" viewBox="0 0 24 24" fill="none">
+                <circle cx="12" cy="12" r="9" stroke="#626878" stroke-width="1.5"/>
+                <path d="M12 8v5l3 3" stroke="#626878" stroke-width="1.5" stroke-linecap="round"/>
+            </svg>
+            Loading components…
+        </div>
+    </div>
+
+    <!-- STATUS BAR -->
+    <div class="statusbar" id="statusbar" data-type="idle">Ready</div>
+
+    <!-- FOOTER -->
+    <div class="footer">
+        <div class="footer__count">Selected: <span id="selCount">0</span></div>
+        <button class="btn btn--ghost" id="btnClear" onclick="handleClear()">Cancel</button>
+        <button class="btn btn--primary" id="btnExecute" onclick="handleExecute()" disabled>Export</button>
+    </div>
+
+</div>
+
+<script src="shared.js"></script>
+<script>
+/* ─────────────────────────────────────────────
+   STATE
+───────────────────────────────────────────── */
+const state = new TreeState();
+let selectedCount = 0;
+
+/* ─────────────────────────────────────────────
+   FUSION RESPONSE HANDLERS
+───────────────────────────────────────────── */
+Fusion.onReceive({
+    delta(res) {
+        if (!res || !res.data) return;
+        const items = res.data.data || {};
+        state.merge(items);
+        renderTree();
+        setStatus($id('statusbar'), res.msg || 'OK', 'ok');
+    },
+    confirm(res) {
+        if (!res) return;
+        state.loading.clear();
+        setStatus($id('statusbar'), res.msg || 'OK', 'ok');
+    },
+    error(res) {
+        state.loading.clear();
+        setStatus($id('statusbar'), res?.msg || 'Error', 'error');
+    }
+});
+
+/* ─────────────────────────────────────────────
+   RENDER
+───────────────────────────────────────────── */
+function renderTree() {
+    const container = $id('tree');
+    $id('emptyState')?.remove();
+
+    container.innerHTML = '';
+
+    const rootItem = state.items['root'];
+    if (!rootItem) return;
+
+    renderItem(container, rootItem, 'root', 0);
+}
+
+function renderItem(parent, item, id, depth) {
+    const data   = item.data;
+    const tree   = item.tree;
+    const isAsm  = data.type === 'assembly';
+    const hasKids = tree?.childs && tree.childs.length > 0;
+    const isOpen  = state.isExpanded(id);
+    const isSel   = state.isSelected(id);
+    const isLoad  = state.isLoading(id);
+
+    const row = document.createElement('div');
+    row.className = 'tree-item' + (isSel ? ' selected' : '') + (isLoad ? ' loading' : '');
+    row.dataset.id    = id;
+    row.dataset.depth = depth;
+
+    const arrow = document.createElement('span');
+    arrow.className = 'item__arrow' + (isOpen ? ' open' : '') + (!hasKids && !isAsm ? ' leaf' : '');
+    arrow.textContent = '▶';
+
+    const icon = document.createElement('span');
+    icon.className = 'item__icon';
+    icon.textContent = isAsm ? '⬡' : '◆';
+    icon.style.color = isAsm ? 'var(--accent)' : 'var(--muted)';
+
+    const name = document.createElement('span');
+    name.className = 'item__name';
+    name.textContent = data.name;
+    name.title = data.name;
+
+    const badges = document.createElement('span');
+    badges.className = 'item__badges';
+    if (isAsm) {
+        const b = document.createElement('span');
+        b.className = 'badge badge--asm';
+        b.textContent = 'ASM';
+        badges.appendChild(b);
+    }
+    if (data.is_sheet) {
+        const b = document.createElement('span');
+        b.className = 'badge badge--sheet';
+        b.textContent = 'SHEET';
+        badges.appendChild(b);
+    }
+    if (data.has_pattern) {
+        const b = document.createElement('span');
+        b.className = 'badge badge--pattern';
+        b.textContent = 'PAT';
+        badges.appendChild(b);
+    }
+
+    const check = document.createElement('span');
+    check.className = 'item__check';
+    check.textContent = '✓';
+
+    row.append(arrow, icon, name, badges, check);
+
+    arrow.addEventListener('click', (e) => {
+        e.stopPropagation();
+        handleExpand(id, row, childrenEl, isAsm, tree);
+    });
+
+    row.addEventListener('click', () => handleSelect(id, data, row));
+
+    parent.appendChild(row);
+
+    const childrenEl = document.createElement('div');
+    childrenEl.className = 'tree-children' + (isOpen ? ' open' : '');
+
+    if (isOpen && tree?.childs) {
+        for (const childId of tree.childs) {
+            const childItem = state.items[childId];
+            if (childItem) renderItem(childrenEl, childItem, childId, depth + 1);
+        }
+    }
+
+    parent.appendChild(childrenEl);
+}
+
+/* ─────────────────────────────────────────────
+   ACTIONS
+───────────────────────────────────────────── */
+function handleExpand(id, row, childrenEl, isAsm, tree) {
+    if (!isAsm && !(tree?.childs?.length)) return;
+
+    const wasOpen = state.isExpanded(id);
+    state.toggleExpand(id);
+    const isOpen = state.isExpanded(id);
+
+    const arrow = row.querySelector('.item__arrow');
+    arrow.classList.toggle('open', isOpen);
+    childrenEl.classList.toggle('open', isOpen);
+
+    if (isOpen && childrenEl.childElementCount === 0) {
+        const item = state.items[id];
+        if (item?.tree?.childs) {
+            for (const childId of item.tree.childs) {
+                const childItem = state.items[childId];
+                if (childItem) {
+                    renderItem(childrenEl, childItem, childId, parseInt(row.dataset.depth) + 1);
+                }
+            }
+        } else {
+            state.loading.add(id);
+            row.classList.add('loading');
+            setStatus($id('statusbar'), `Loading ${state.items[id]?.data?.name || id}…`, 'loading');
+            Fusion.send('refresh', {
+                msg: 'refresh',
+                data: { id: id, type: 'assembly', name: state.items[id]?.data?.name || '' }
+            });
+        }
+    }
+}
+
+function handleSelect(id, data, row) {
+    if (id === 'root') return;
+
+    state.toggleSelect(id);
+    const isSel = state.isSelected(id);
+    row.classList.toggle('selected', isSel);
+    row.querySelector('.item__check').style.opacity = isSel ? '1' : '0';
+
+    selectedCount = isSel ? selectedCount + 1 : Math.max(0, selectedCount - 1);
+
+    updateFooter();
+    // Selected state lives in HTML only — sent to Python only on execute
+}
+
+function handleExecute() {
+    if (selectedCount === 0) return;
+    setStatus($id('statusbar'), 'Running…', 'loading');
+    Fusion.send('execute', {
+        selected: [...state.selected]   // array of string IDs
+    });
+}
+
+function handleClear() {
+    state.selected.clear();
+    selectedCount = 0;
+    updateFooter();
+    renderTree();
+    Fusion.send('close', {});
+    setStatus($id('statusbar'), 'Selection cleared', 'idle');
+}
+
+function updateFooter() {
+    $id('selCount').textContent = selectedCount;
+    $id('btnExecute').disabled = selectedCount === 0;
+}
+
+/* ─────────────────────────────────────────────
+   INIT
+───────────────────────────────────────────── */
+document.addEventListener('DOMContentLoaded', () => {
+    setStatus($id('statusbar'), 'Connecting to Fusion…', 'loading');
+    Fusion.ready(() => Fusion.send('init', {}));
+});
+</script>
+</body>
+</html>

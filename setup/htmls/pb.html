@@ -1,0 +1,595 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Project Backup</title>
+<style>
+/* ── RESET & BASE ──────────────────────────── */
+*, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
+
+:root {
+    --bg:         #181a1e;
+    --surface:    #21242b;
+    --surface2:   #292d36;
+    --border:     #333744;
+    --text:       #d4d8e2;
+    --muted:      #626878;
+    --accent:     #4f8ef7;
+    --accent-dim: #1e3460;
+    --sel-bg:     #1a2d4f;
+    --sel-border: #4f8ef7;
+    --proj:       #c47cf0;
+    --folder:     #f0a030;
+    --file:       #4fc4f0;
+    --error:      #e05252;
+    --ok:         #38c97a;
+    --font:       'Consolas', 'SF Mono', 'Menlo', 'Monaco', monospace;
+    --radius:     4px;
+}
+
+html, body {
+    height: 100%;
+    background: var(--bg);
+    color: var(--text);
+    font-family: var(--font);
+    font-size: 12px;
+    line-height: 1.4;
+    overflow: hidden;
+}
+
+/* ── LAYOUT ────────────────────────────────── */
+.app {
+    display: flex;
+    flex-direction: column;
+    height: 100vh;
+}
+
+/* ── HEADER ────────────────────────────────── */
+.header {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    padding: 10px 12px 8px;
+    border-bottom: 1px solid var(--border);
+    background: var(--surface);
+    flex-shrink: 0;
+}
+
+.header__icon {
+    width: 20px;
+    height: 20px;
+    flex-shrink: 0;
+    opacity: .85;
+}
+
+.header__title {
+    flex: 1;
+    font-size: 11px;
+    font-weight: 600;
+    letter-spacing: .12em;
+    text-transform: uppercase;
+    color: var(--text);
+    opacity: .9;
+}
+
+/* ── LEGEND ────────────────────────────────── */
+.legend {
+    display: flex;
+    gap: 12px;
+    padding: 5px 12px;
+    border-bottom: 1px solid var(--border);
+    background: var(--surface);
+    flex-shrink: 0;
+}
+
+.legend__item {
+    display: flex;
+    align-items: center;
+    gap: 5px;
+    font-size: 10px;
+    color: var(--muted);
+}
+
+.leg-icon { font-size: 11px; }
+
+/* ── TREE ──────────────────────────────────── */
+.tree-wrap {
+    flex: 1;
+    overflow-y: auto;
+    overflow-x: hidden;
+    padding: 6px 0;
+}
+
+.tree-wrap::-webkit-scrollbar { width: 5px; }
+.tree-wrap::-webkit-scrollbar-track { background: transparent; }
+.tree-wrap::-webkit-scrollbar-thumb { background: var(--border); border-radius: 3px; }
+
+.tree-children { display: none; }
+.tree-children.open { display: block; }
+
+/* ── TREE ITEM ─────────────────────────────── */
+.tree-item {
+    display: flex;
+    align-items: center;
+    gap: 5px;
+    padding: 4px 10px;
+    cursor: pointer;
+    user-select: none;
+    border-left: 2px solid transparent;
+    transition: background .1s;
+}
+
+.tree-item:hover { background: var(--surface2); }
+
+.tree-item.selected {
+    background: var(--sel-bg);
+    border-left-color: var(--sel-border);
+}
+
+.tree-item.loading { opacity: .5; pointer-events: none; }
+
+.tree-item[data-depth="0"] { padding-left: 10px; }
+.tree-item[data-depth="1"] { padding-left: 24px; }
+.tree-item[data-depth="2"] { padding-left: 38px; }
+.tree-item[data-depth="3"] { padding-left: 52px; }
+.tree-item[data-depth="4"] { padding-left: 66px; }
+
+.item__arrow {
+    width: 14px;
+    flex-shrink: 0;
+    color: var(--muted);
+    font-size: 10px;
+    text-align: center;
+    transition: transform .15s;
+}
+.item__arrow.open { transform: rotate(90deg); color: var(--accent); }
+.item__arrow.leaf { opacity: 0; pointer-events: none; }
+
+.item__icon {
+    width: 16px;
+    flex-shrink: 0;
+    text-align: center;
+    font-size: 13px;
+    line-height: 1;
+}
+
+.item__name {
+    flex: 1;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+    color: var(--text);
+}
+
+.item__type {
+    font-size: 9px;
+    color: var(--muted);
+    flex-shrink: 0;
+    text-transform: uppercase;
+    letter-spacing: .05em;
+}
+
+.item__check {
+    width: 14px;
+    flex-shrink: 0;
+    color: var(--accent);
+    text-align: center;
+    font-size: 11px;
+    opacity: 0;
+    transition: opacity .1s;
+}
+.tree-item.selected .item__check { opacity: 1; }
+
+/* ── SEARCH ────────────────────────────────── */
+.search-wrap {
+    padding: 6px 10px;
+    border-bottom: 1px solid var(--border);
+    background: var(--surface);
+    flex-shrink: 0;
+}
+
+.search-input {
+    width: 100%;
+    background: var(--bg);
+    border: 1px solid var(--border);
+    border-radius: var(--radius);
+    color: var(--text);
+    font-family: var(--font);
+    font-size: 11px;
+    padding: 4px 8px;
+    outline: none;
+    transition: border-color .15s;
+}
+.search-input::placeholder { color: var(--muted); }
+.search-input:focus { border-color: var(--accent); }
+
+/* ── STATUS BAR ────────────────────────────── */
+.statusbar {
+    padding: 5px 12px;
+    font-size: 10px;
+    color: var(--muted);
+    border-top: 1px solid var(--border);
+    border-bottom: 1px solid var(--border);
+    background: var(--surface);
+    flex-shrink: 0;
+    min-height: 24px;
+    display: flex;
+    align-items: center;
+}
+.statusbar[data-type="error"]   { color: var(--error); }
+.statusbar[data-type="ok"]      { color: var(--ok); }
+.statusbar[data-type="loading"] { color: var(--accent); }
+
+/* ── FOOTER ────────────────────────────────── */
+.footer {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    padding: 8px 12px;
+    background: var(--surface);
+    flex-shrink: 0;
+}
+
+.footer__count {
+    flex: 1;
+    font-size: 11px;
+    color: var(--muted);
+}
+.footer__count span { color: var(--accent); font-weight: 600; }
+
+.btn {
+    padding: 5px 14px;
+    border-radius: var(--radius);
+    border: 1px solid;
+    font-family: var(--font);
+    font-size: 11px;
+    font-weight: 600;
+    letter-spacing: .06em;
+    cursor: pointer;
+    transition: all .15s;
+}
+
+.btn--primary {
+    background: var(--accent);
+    border-color: var(--accent);
+    color: #fff;
+}
+.btn--primary:hover    { background: #6fa0ff; border-color: #6fa0ff; }
+.btn--primary:disabled { opacity: .35; cursor: not-allowed; }
+
+.btn--ghost {
+    background: transparent;
+    border-color: var(--border);
+    color: var(--muted);
+}
+.btn--ghost:hover { border-color: var(--muted); color: var(--text); }
+
+/* ── EMPTY STATE ───────────────────────────── */
+.empty {
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    height: 100%;
+    gap: 8px;
+    color: var(--muted);
+    font-size: 11px;
+}
+</style>
+</head>
+<body>
+
+<div class="app">
+
+    <!-- HEADER -->
+    <div class="header">
+        <svg class="header__icon" viewBox="0 0 20 20" fill="none">
+            <path d="M3 6a2 2 0 012-2h3l2 2h5a2 2 0 012 2v6a2 2 0 01-2 2H5a2 2 0 01-2-2V6z" stroke="#c47cf0" stroke-width="1.4"/>
+            <path d="M7 11h6M7 13.5h4" stroke="#c47cf0" stroke-width="1" opacity=".6" stroke-linecap="round"/>
+        </svg>
+        <span class="header__title">Project Backup</span>
+    </div>
+
+    <!-- LEGEND -->
+    <div class="legend">
+        <span class="legend__item"><span class="leg-icon" style="color:var(--proj)">⬡</span>Project</span>
+        <span class="legend__item"><span class="leg-icon" style="color:var(--folder)">▶</span>Folder</span>
+        <span class="legend__item"><span class="leg-icon" style="color:var(--file)">◆</span>File</span>
+    </div>
+
+    <!-- SEARCH -->
+    <div class="search-wrap">
+        <input class="search-input" id="searchInput" type="text" placeholder="Filter…" oninput="handleSearch(this.value)">
+    </div>
+
+    <!-- TREE -->
+    <div class="tree-wrap" id="tree">
+        <div class="empty" id="emptyState">
+            <svg width="28" height="28" viewBox="0 0 24 24" fill="none">
+                <circle cx="12" cy="12" r="9" stroke="#626878" stroke-width="1.5"/>
+                <path d="M12 8v5l3 3" stroke="#626878" stroke-width="1.5" stroke-linecap="round"/>
+            </svg>
+            Loading projects…
+        </div>
+    </div>
+
+    <!-- STATUS BAR -->
+    <div class="statusbar" id="statusbar" data-type="idle">Ready</div>
+
+    <!-- FOOTER -->
+    <div class="footer">
+        <div class="footer__count">Selected: <span id="selCount">0</span></div>
+        <button class="btn btn--ghost" id="btnClear" onclick="handleClear()">Cancel</button>
+        <button class="btn btn--primary" id="btnExecute" onclick="handleExecute()" disabled>Backup</button>
+    </div>
+
+</div>
+
+<script src="shared.js"></script>
+<script>
+/* ─────────────────────────────────────────────
+   STATE
+   items:         { id → ItemData { id, name, path, has_childs } }
+   selectedItems: { id → { id, name, path, type } }
+   treeMap:       { parentId → [childId, ...] }
+───────────────────────────────────────────── */
+const state = new TreeState();
+const selectedItems = {};   // id → { id, name, path, type }
+const treeMap = {};         // parentId → [childId, ...]
+let rootIds = [];
+let selectedCount = 0;
+let filterText = '';
+
+/* ─────────────────────────────────────────────
+   ITEM TYPE DETECTION
+   project  → path is null/undefined
+   folder   → path is set AND has_childs
+   file     → path is set AND !has_childs
+───────────────────────────────────────────── */
+function getItemType(item) {
+    if (!item.path) return 'project';
+    if (item.has_childs) return 'folder';
+    return 'file';
+}
+
+function getItemIcon(type) {
+    switch (type) {
+        case 'project': return { icon: '⬡', color: 'var(--proj)' };
+        case 'folder':  return { icon: '▶', color: 'var(--folder)' };
+        default:        return { icon: '◆', color: 'var(--file)' };
+    }
+}
+
+/* ─────────────────────────────────────────────
+   FUSION RESPONSE HANDLERS
+───────────────────────────────────────────── */
+Fusion.onReceive({
+    delta(res) {
+        if (!res || !res.data) return;
+        const items = res.data.data || {};
+        state.merge(items);
+        buildTreeMap(items);
+
+        // Resolve any pending loading states
+        for (const id of state.loading) {
+            state.loading.delete(id);
+            const row = document.querySelector(`.tree-item[data-id="${id}"]`);
+            if (row) {
+                row.classList.remove('loading');
+                const childrenEl = row.nextElementSibling;
+                if (childrenEl) renderChildren(childrenEl, id, parseInt(row.dataset.depth));
+            }
+        }
+
+        renderTree();
+        setStatus($id('statusbar'), res.msg || 'OK', 'ok');
+    },
+    confirm(res) {
+        if (!res) return;
+        setStatus($id('statusbar'), res.msg || 'OK', 'ok');
+    },
+    error(res) {
+        state.loading.clear();
+        setStatus($id('statusbar'), res?.msg || 'Error', 'error');
+    }
+});
+
+/* ─────────────────────────────────────────────
+   TREE MAP BUILDER
+───────────────────────────────────────────── */
+function buildTreeMap(newItems) {
+    for (const [id, item] of Object.entries(newItems)) {
+        const type = getItemType(item);
+
+        if (type === 'project') {
+            if (!rootIds.includes(id)) rootIds.push(id);
+            if (!treeMap[id]) treeMap[id] = [];
+        } else {
+            const parentId = item.path;
+            if (parentId) {
+                if (!treeMap[parentId]) treeMap[parentId] = [];
+                if (!treeMap[parentId].includes(id)) {
+                    treeMap[parentId].push(id);
+                }
+            }
+        }
+    }
+}
+
+/* ─────────────────────────────────────────────
+   RENDER
+───────────────────────────────────────────── */
+function renderTree() {
+    const container = $id('tree');
+    $id('emptyState')?.remove();
+    container.innerHTML = '';
+
+    if (rootIds.length === 0) {
+        container.innerHTML = '<div class="empty">No projects</div>';
+        return;
+    }
+
+    for (const projId of rootIds) {
+        const item = state.items[projId];
+        if (item) renderItem(container, item, projId, 0);
+    }
+}
+
+function renderItem(parent, item, id, depth) {
+    const type       = getItemType(item);
+    const { icon, color } = getItemIcon(type);
+    const canExpand  = item.has_childs || type === 'project' || type === 'folder';
+    const isOpen     = state.isExpanded(id);
+    const isSel      = state.isSelected(id);
+    const isLoad     = state.isLoading(id);
+
+    if (filterText && !item.name.toLowerCase().includes(filterText)) return;
+
+    const row = document.createElement('div');
+    row.className = 'tree-item' + (isSel ? ' selected' : '') + (isLoad ? ' loading' : '');
+    row.dataset.id    = id;
+    row.dataset.type  = type;
+    row.dataset.depth = depth;
+
+    const arrow = document.createElement('span');
+    arrow.className = 'item__arrow' + (isOpen ? ' open' : '') + (!canExpand ? ' leaf' : '');
+    arrow.textContent = '▶';
+
+    const iconEl = document.createElement('span');
+    iconEl.className = 'item__icon';
+    iconEl.textContent = icon;
+    iconEl.style.color = color;
+
+    const nameEl = document.createElement('span');
+    nameEl.className = 'item__name';
+    nameEl.textContent = item.name;
+    nameEl.title = item.name;
+
+    const typeEl = document.createElement('span');
+    typeEl.className = 'item__type';
+    typeEl.textContent = type === 'project' ? 'PRJ' : '';
+
+    const check = document.createElement('span');
+    check.className = 'item__check';
+    check.textContent = '✓';
+
+    row.append(arrow, iconEl, nameEl, typeEl, check);
+
+    const childrenEl = document.createElement('div');
+    childrenEl.className = 'tree-children' + (isOpen ? ' open' : '');
+
+    // Arrow-only: expand / collapse
+    arrow.addEventListener('click', (e) => {
+        e.stopPropagation();
+        if (!canExpand) return;
+        handleExpand(id, type, item, row, childrenEl, depth);
+    });
+
+    // Row click: SELECT the item (any type).
+    // For projects and folders, also expand if not already open.
+    row.addEventListener('click', () => {
+        handleSelect(id, item, row, type);
+        if (canExpand && !state.isExpanded(id)) {
+            handleExpand(id, type, item, row, childrenEl, depth);
+        }
+    });
+
+    parent.appendChild(row);
+    parent.appendChild(childrenEl);
+
+    if (isOpen) renderChildren(childrenEl, id, depth);
+}
+
+function renderChildren(container, parentId, depth) {
+    const children = treeMap[parentId] || [];
+    container.innerHTML = '';
+    for (const childId of children) {
+        const child = state.items[childId];
+        if (child) renderItem(container, child, childId, depth + 1);
+    }
+}
+
+/* ─────────────────────────────────────────────
+   ACTIONS
+───────────────────────────────────────────── */
+function handleExpand(id, type, item, row, childrenEl, depth) {
+    state.toggleExpand(id);
+    const isOpen = state.isExpanded(id);
+
+    row.querySelector('.item__arrow').classList.toggle('open', isOpen);
+    childrenEl.classList.toggle('open', isOpen);
+
+    if (isOpen) {
+        const children = treeMap[id] || [];
+
+        if (children.length === 0 && item.has_childs) {
+            // Lazy-load children from Python
+            state.loading.add(id);
+            row.classList.add('loading');
+            setStatus($id('statusbar'), `Loading ${item.name}…`, 'loading');
+            Fusion.send('refresh', { id, type });
+        } else {
+            renderChildren(childrenEl, id, depth);
+        }
+    }
+}
+
+function handleSelect(id, item, row, type) {
+    state.toggleSelect(id);
+    const isSel = state.isSelected(id);
+    row.classList.toggle('selected', isSel);
+    row.querySelector('.item__check').style.opacity = isSel ? '1' : '0';
+
+    if (isSel) {
+        // Store id, name, path AND type so Python backend knows what to do
+        selectedItems[id] = { id, name: item.name, path: item.path ?? null, type };
+    } else {
+        delete selectedItems[id];
+    }
+
+    selectedCount = isSel ? selectedCount + 1 : Math.max(0, selectedCount - 1);
+    updateFooter();
+}
+
+function handleExecute() {
+    if (selectedCount === 0) return;
+    const label = selectedCount === 1
+        ? '1 item'
+        : `${selectedCount} items`;
+    setStatus($id('statusbar'), `Starting backup of ${label}…`, 'loading');
+    Fusion.send('execute', {
+        selected: Object.values(selectedItems)  // [{ id, name, path, type }, ...]
+    });
+}
+
+function handleClear() {
+    state.selected.clear();
+    Object.keys(selectedItems).forEach(k => delete selectedItems[k]);
+    selectedCount = 0;
+    updateFooter();
+    renderTree();
+    Fusion.send('close', {});
+    setStatus($id('statusbar'), 'Selection cleared', 'idle');
+}
+
+function handleSearch(val) {
+    filterText = val.trim().toLowerCase();
+    renderTree();
+}
+
+function updateFooter() {
+    $id('selCount').textContent = selectedCount;
+    $id('btnExecute').disabled = selectedCount === 0;
+}
+
+/* ─────────────────────────────────────────────
+   INIT
+───────────────────────────────────────────── */
+document.addEventListener('DOMContentLoaded', () => {
+    setStatus($id('statusbar'), 'Connecting to Fusion…', 'loading');
+    Fusion.ready(() => Fusion.send('init', {}));
+});
+</script>
+</body>
+</html>
